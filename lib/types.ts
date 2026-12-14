@@ -1,0 +1,49 @@
+export type SourceId = "arbeitsagentur" | "jooble" | "careerjet" | "adzuna";
+
+/** One job ad, in the same shape whatever source it came from. */
+export interface Job {
+  id: string;
+  title: string;
+  company?: string;
+  location?: string;
+  salary?: string;
+  snippet?: string;
+  /** ISO date (YYYY-MM-DD) when known. */
+  published?: string;
+  /** Link to the original ad. Results always link out. */
+  url: string;
+  source: SourceId;
+  /** Other sources that listed the same job. */
+  alsoOn?: SourceId[];
+}
+
+export interface SearchQuery {
+  keywords: string;
+  location: string;
+  /** Radius in km around the location. */
+  radius?: number;
+  page?: number;
+}
+
+/** What a request to the search needs to know about the person searching. */
+export interface RequestContext {
+  userIp: string;
+  userAgent: string;
+}
+
+export interface SourceResult {
+  source: SourceId;
+  jobs: Job[];
+  total?: number;
+  error?: string;
+  skipped?: string;
+  ms: number;
+}
+
+export interface Source {
+  id: SourceId;
+  label: string;
+  /** Returns a reason when the source can't be used, e.g. a missing API key. */
+  unavailable(): string | undefined;
+  search(query: SearchQuery, ctx: RequestContext, signal: AbortSignal): Promise<{ jobs: Job[]; total?: number }>;
+}
