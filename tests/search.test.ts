@@ -45,3 +45,45 @@ describe("remote only", () => {
     expect(seen).toBe(true);
   });
 });
+
+describe("filters", () => {
+  const today = new Date().toISOString().slice(0, 10);
+
+  it("filters on the server, counts what it hid and keeps 'more' working", async () => {
+    const res = await searchAll(
+      { keywords: "filter-test", location: "", minSalary: 50000, exclude: ["zeitarbeit"] },
+      ctx,
+      "relevance",
+      [
+        fake("jooble", {
+          search: async () => ({
+            jobs: [
+              { id: "1", title: "Koch", company: "A", url: "u1", source: "jooble", salaryYearly: { min: 30000, max: 40000 } },
+              { id: "2", title: "Koch Zeitarbeit", company: "B", url: "u2", source: "jooble" },
+              { id: "3", title: "Chefkoch", company: "C", url: "u3", source: "jooble" },
+            ],
+            total: 100,
+          }),
+        }),
+      ],
+    );
+    expect(res.jobs.map((j) => j.id)).toEqual(["3"]);
+    expect(res.jobs[0].unstated).toEqual(["salary"]);
+    expect(res.hidden).toMatchObject({ salary: 1, exclude: 1, unstated: 0 });
+    expect(res.sources[0]).toMatchObject({ fetched: 3, count: 1, hidden: 2 });
+  });
+
+  it("uses a salary from another platform's copy of the same job", async () => {
+    const res = await searchAll({ keywords: "fold-test", location: "", minSalary: 50000, strict: true }, ctx, "relevance", [
+      fake("jooble", { search: async () => ({ jobs: [{ id: "j", title: "Koch", company: "Adler", url: "a", source: "jooble", published: today }] }) }),
+      fake("adzuna", {
+        search: async () => ({
+          jobs: [{ id: "z", title: "Koch", company: "Adler", url: "b", source: "adzuna", salaryYearly: { min: 55000, max: 60000 } }],
+        }),
+      }),
+    ]);
+    expect(res.jobs).toHaveLength(1);
+    expect(res.jobs[0].unstated).toBeUndefined();
+    expect(res.jobs[0].alsoOn?.[0].source).toBe("adzuna");
+  });
+});

@@ -1,5 +1,6 @@
 import type { Job, Source } from "../types";
 import { fetchJson, plainText } from "../http";
+import { checkJob, parseHours } from "../filters";
 
 // Arbeitnow job board API: https://www.arbeitnow.com/blog/job-board-api
 // No key. Jobs from company ATS systems, mostly Germany and the EU, updated hourly.
@@ -104,7 +105,7 @@ export const arbeitnow: Source = {
     const all = await loadFeed(signal);
     const hits = all.filter((j) => j.url && (!query.remote || j.remote) && matchesKeywords(j, query.keywords) && matchesLocation(j, query.location));
     const page = query.page ?? 1;
-    const jobs: Job[] = hits.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((j) => {
+    const mapped = hits.map((j): Job => {
       const snippet = plainText(j.description);
       return {
         id: `arbeitnow-${j.slug}`,
@@ -116,9 +117,14 @@ export const arbeitnow: Source = {
         url: j.url!,
         source: "arbeitnow" as const,
         remote: j.remote || undefined,
+        hours: parseHours(...(j.job_types ?? [])),
       };
     });
-    return { jobs, total: hits.length };
+    // The whole feed is here, so filter before cutting pages. Jobs that don't
+    // say are kept; the search marks or hides them later.
+    const matching = mapped.filter((j) => !checkJob(j, query).hide);
+    const jobs = matching.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+    return { jobs, total: matching.length };
   },
 };
 

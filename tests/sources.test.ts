@@ -249,3 +249,78 @@ describe("himalayas", () => {
     expect((init.headers as Record<string, string>).Authorization).toBeUndefined();
   });
 });
+
+describe("native filters", () => {
+  it("arbeitsagentur sends date, hours and no temp agencies", async () => {
+    const fetch = mockFetch({ ergebnisliste: [{ referenznummer: "r", stellenangebotsTitel: "Koch", gehaltsspanneVon: 3000, gehaltsspanneBis: 3500 }] });
+    const { jobs } = await arbeitsagentur.search({ ...query, maxAgeDays: 7, hours: "part", exclude: ["zeitarbeit"] }, ctx, signal);
+    const url = String(fetch.mock.calls[0][0]);
+    expect(url).toContain("veroeffentlichtseit=7");
+    expect(url).toContain("arbeitszeit=tz");
+    expect(url).toContain("zeitarbeit=false");
+    expect(jobs[0]).toMatchObject({ hours: "part", salaryYearly: { min: 36000, max: 42000 } });
+  });
+
+  it("arbeitsagentur keeps home office when remote and checks hours itself", async () => {
+    const fetch = mockFetch({ ergebnisliste: [{ referenznummer: "r", stellenangebotsTitel: "Koch" }] });
+    const { jobs } = await arbeitsagentur.search({ ...query, remote: true, hours: "full" }, ctx, signal);
+    expect(String(fetch.mock.calls[0][0])).toContain("arbeitszeit=ho");
+    expect(jobs[0].hours).toBeUndefined();
+  });
+
+  it("adzuna sends all filters and keeps ads without a salary", async () => {
+    const fetch = mockFetch({ results: [{ id: "1", title: "Koch", redirect_url: "https://a", contract_time: "part_time", salary_min: 30000 }] });
+    const { jobs } = await adzuna.search({ ...query, minSalary: 40000, maxAgeDays: 30, hours: "full", exclude: ["zeitarbeit", "leiharbeit"] }, ctx, signal);
+    const url = new URL(String(fetch.mock.calls[0][0]));
+    expect(Object.fromEntries(url.searchParams)).toMatchObject({
+      salary_min: "40000",
+      salary_include_unknown: "1",
+      max_days_old: "30",
+      full_time: "1",
+      what_exclude: "zeitarbeit leiharbeit",
+    });
+    expect(jobs[0]).toMatchObject({ hours: "part", salaryYearly: { min: 30000, max: 30000 } });
+  });
+
+  it("careerjet sends work hours and reads the salary fields", async () => {
+    const fetch = mockFetch({
+      type: "JOBS",
+      jobs: [{ url: "https://c", title: "Koch", salary: "2.500 €", salary_min: 2500, salary_max: 3000, salary_type: "M", salary_currency_code: "EUR" }],
+    });
+    const { jobs } = await careerjet.search({ ...query, hours: "full" }, ctx, signal);
+    expect(String(fetch.mock.calls[0][0])).toContain("work_hours=f");
+    expect(jobs[0]).toMatchObject({ hours: "full", salaryYearly: { min: 30000, max: 36000 } });
+  });
+
+  it("jooble reads hours and salary from text", async () => {
+    mockFetch({ jobs: [{ id: 1, link: "https://j", title: "Koch", type: "Teilzeit", salary: "14 € pro Stunde" }] });
+    const { jobs } = await jooble.search(query, ctx, signal);
+    expect(jobs[0]).toMatchObject({ hours: "part", salaryYearly: { min: 29120, max: 29120 } });
+  });
+
+  it("himalayas sends the employment type and only compares euro salaries", async () => {
+    const fetch = mockFetch({
+      jobs: [
+        { guid: "a", applicationLink: "https://h/a", employmentType: "Full Time", minSalary: 60000, maxSalary: 70000, currency: "EUR" },
+        { guid: "b", applicationLink: "https://h/b", employmentType: "Full Time", minSalary: 90000, currency: "USD" },
+      ],
+    });
+    const { jobs } = await himalayas.search({ ...query, hours: "full" }, ctx, signal);
+    expect(new URL(String(fetch.mock.calls[0][0])).searchParams.get("employment_type")).toBe("Full Time");
+    expect(jobs[0]).toMatchObject({ hours: "full", salaryYearly: { min: 60000, max: 70000 } });
+    expect(jobs[1].salaryYearly).toBeUndefined();
+  });
+
+  it("arbeitnow filters before cutting pages", async () => {
+    resetArbeitnowFeed();
+    mockFetch({
+      data: [
+        { slug: "a", title: "Koch", company_name: "A", location: "München", url: "https://an/a", job_types: ["Full Time"], created_at: 1797168649 },
+        { slug: "b", title: "Koch", company_name: "B", location: "München", url: "https://an/b", job_types: ["Part Time"], created_at: 1797168649 },
+      ],
+    });
+    const { jobs, total } = await arbeitnow.search({ ...query, hours: "part" }, ctx, signal);
+    expect(jobs.map((j) => j.id)).toEqual(["arbeitnow-b"]);
+    expect(total).toBe(1);
+  });
+});

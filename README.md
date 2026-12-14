@@ -11,6 +11,20 @@ One search page for German job listings and remote jobs. A search goes to severa
 | [Arbeitnow](https://www.arbeitnow.com/blog/job-board-api) | No | German and EU jobs from company career sites. The API has no search, so the newest few hundred jobs are loaded once an hour and searched locally (remote jobs match any location; radius is ignored). Pages showing the jobs must link back to Arbeitnow. Commercial use needs a paid deal. |
 | [Himalayas](https://himalayas.app/docs/remote-jobs-api) | No (optional free key for higher limits) | Remote jobs open to people in Germany, including worldwide ones. Must show Himalayas as the source with a link, and must not pass the jobs on to other job boards or Google Jobs. |
 
+## Filters
+
+Besides Remote only, a search can ask for a minimum yearly salary, a posting date (last 24 hours, 7 or 30 days), full or part time, and words to leave out (comma-separated, matched in title, company and snippet). Each filter goes to a source's own API where it has one, and is checked on our side for everything else:
+
+| Source | Salary | Posted | Hours | Leave out |
+| --- | --- | --- | --- | --- |
+| Arbeitsagentur | ours | `veroeffentlichtseit` | `arbeitszeit` (ours when Remote only is on) | ours; `zeitarbeit=false` for words like Zeitarbeit |
+| Adzuna | `salary_min` | `max_days_old` | `full_time` / `part_time` | `what_exclude` |
+| Careerjet | ours | ours | `work_hours` | ours |
+| Himalayas | ours (euro salaries only) | ours | `employment_type` | ours |
+| Jooble, Arbeitnow | ours | ours | ours | ours |
+
+Monthly, hourly and other pay is turned into a yearly figure to compare with the minimum. A job that doesn't state a filtered detail (no salary, no date, no hours) is kept and marked, and the page says how many there are; "Hide jobs that don't say" leaves them out. The page also says how many jobs each filter hid.
+
 Sources without a key are skipped, so the site works with the Arbeitsagentur, Arbeitnow and Himalayas from the start.
 
 ## Run it locally

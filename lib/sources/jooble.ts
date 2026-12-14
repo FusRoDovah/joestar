@@ -1,5 +1,6 @@
 import type { Job, Source } from "../types";
 import { fetchJson, isoDate, plainText } from "../http";
+import { parseHours, parseSalaryText } from "../filters";
 
 // Jooble REST API. Get a key for Germany at https://de.jooble.org/api/about
 const RADII = [0, 4, 8, 16, 26, 40, 80];
@@ -12,6 +13,8 @@ interface JoobleResponse {
     location?: string;
     snippet?: string;
     salary?: string;
+    /** E.g. "Full-time" or "Part-time". */
+    type?: string;
     company?: string;
     link?: string;
     updated?: string;
@@ -52,6 +55,9 @@ export const jooble: Source = {
               company: plainText(j.company),
               location: plainText(j.location),
               salary: plainText(j.salary),
+              // Jooble's own salary filter isn't documented well enough to rely on, so we check it here.
+              salaryYearly: parseSalaryText(j.salary),
+              hours: parseHours(j.type),
               snippet: plainText(j.snippet),
               published: isoDate(j.updated),
               url: j.link,

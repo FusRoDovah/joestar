@@ -1,5 +1,6 @@
 import { sources as allSources } from "./sources";
 import { mergeResults } from "./merge";
+import { applyFilters, noneHidden, type HiddenCounts } from "./filters";
 import type { Job, RequestContext, SearchQuery, Source, SourceResult } from "./types";
 
 const TIMEOUT_MS = Number(process.env.SOURCE_TIMEOUT_MS) || 6000;
@@ -9,7 +10,18 @@ const CACHE_MAX = 200;
 const cache = new Map<string, { at: number; result: SourceResult }>();
 
 function cacheKey(source: Source, q: SearchQuery) {
-  return JSON.stringify([source.id, q.keywords.toLowerCase(), q.location.toLowerCase(), q.radius ?? 0, q.page ?? 1, q.remote ? 1 : 0]);
+  return JSON.stringify([
+    source.id,
+    q.keywords.toLowerCase(),
+    q.location.toLowerCase(),
+    q.radius ?? 0,
+    q.page ?? 1,
+    q.remote ? 1 : 0,
+    q.minSalary ?? 0,
+    q.maxAgeDays ?? 0,
+    q.hours ?? "",
+    q.exclude ?? [],
+  ]);
 }
 
 async function runSource(source: Source, query: SearchQuery, ctx: RequestContext): Promise<SourceResult> {
@@ -43,7 +55,10 @@ async function runSource(source: Source, query: SearchQuery, ctx: RequestContext
 
 export interface SearchResponse {
   jobs: Job[];
-  sources: (Omit<SourceResult, "jobs"> & { label: string; count: number })[];
+  /** Per source: `fetched` jobs came back, `count` of them passed the filters. */
+  sources: (Omit<SourceResult, "jobs"> & { label: string; count: number; fetched: number })[];
+  /** How many jobs the filters left out, by reason. `unstated`: hidden because they don't say. */
+  hidden: HiddenCounts;
 }
 
 export async function searchAll(
@@ -53,15 +68,26 @@ export async function searchAll(
   sources: Source[] = allSources,
 ): Promise<SearchResponse> {
   const results = await Promise.all(sources.map((s) => runSource(s, query, ctx)));
+  const hidden = noneHidden();
+  // Filter each source's jobs, keeping those that don't state a detail; after
+  // merging, a job may have gained the detail from a copy on another source.
+  const lenient = { ...query, strict: false };
+  const filtered = results.map((r) => {
+    const own = noneHidden();
+    const jobs = applyFilters(r.jobs, lenient, own);
+    for (const k of Object.keys(own) as (keyof HiddenCounts)[]) hidden[k] += own[k];
+    return jobs;
+  });
+  const jobs = applyFilters(mergeResults(filtered, sort), query, hidden);
   return {
-    jobs: mergeResults(
-      results.map((r) => r.jobs),
-      sort,
-    ),
-    sources: results.map(({ jobs, ...rest }) => ({
+    jobs,
+    sources: results.map(({ jobs: raw, ...rest }, i) => ({
       ...rest,
       label: sources.find((s) => s.id === rest.source)!.label,
-      count: jobs.length,
+      fetched: raw.length,
+      count: filtered[i].length,
+      hidden: raw.length - filtered[i].length || undefined,
     })),
+    hidden,
   };
 }

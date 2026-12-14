@@ -1,5 +1,6 @@
 import type { Job, Source } from "../types";
 import { fetchJson, isoDate } from "../http";
+import { yearlySalary } from "../filters";
 
 // Community-documented backend of the Arbeitsagentur job search app:
 // https://github.com/bundesAPI/jobsuche-api
@@ -36,6 +37,9 @@ interface BaResponse {
   maxErgebnisse?: string | number;
 }
 
+/** Exclude terms that mean temp agency work. */
+const ZEITARBEIT = /zeitarbeit|leiharbeit|arbeitnehmerüberlassung|personaldienstleist|personalvermittl/;
+
 const euro = (n: number) => `${Math.round(n).toLocaleString("de-DE")} €`;
 
 function location(j: BaJob): string | undefined {
@@ -69,8 +73,16 @@ export const arbeitsagentur: Source = {
     });
     if (query.location) params.set("wo", query.location);
     if (query.radius) params.set("umkreis", String(query.radius));
-    // ho = Heim-/Telearbeit (home office)
+    // Working time: vz = Vollzeit, tz = Teilzeit, ho = Heim-/Telearbeit (home office).
+    // Several values mean "any of them", so full or part time can't be combined
+    // with home office; then the hours are checked on our side instead.
+    const nativeHours = query.hours && !query.remote;
     if (query.remote) params.set("arbeitszeit", "ho");
+    else if (query.hours) params.set("arbeitszeit", query.hours === "full" ? "vz" : "tz");
+    // Days since the ad was published (0 to 100).
+    if (query.maxAgeDays) params.set("veroeffentlichtseit", String(Math.min(query.maxAgeDays, 100)));
+    // The BA can leave out temp agency jobs itself.
+    if (query.exclude?.some((t) => ZEITARBEIT.test(t))) params.set("zeitarbeit", "false");
 
     const headers = { "X-API-Key": CLIENT_ID, Accept: "application/json" };
     let data: BaResponse;
@@ -94,6 +106,8 @@ export const arbeitsagentur: Source = {
           company: j.firma ?? j.arbeitgeber,
           location: location(j),
           salary: salary(j),
+          salaryYearly: yearlySalary(j.gehaltsspanneVon, j.gehaltsspanneBis),
+          hours: nativeHours ? query.hours : undefined,
           published: isoDate(j.datumErsteVeroeffentlichung ?? j.aktuelleVeroeffentlichungsdatum),
           url:
             j.externeURL ||
