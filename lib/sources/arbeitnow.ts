@@ -96,12 +96,13 @@ export function matchesLocation(job: ArbeitnowJob, location: string): boolean {
 export const arbeitnow: Source = {
   id: "arbeitnow",
   label: "Arbeitnow",
+  remoteFilter: true,
   unavailable() {
     return process.env.ARBEITNOW_ENABLED === "false" ? "turned off with ARBEITNOW_ENABLED=false" : undefined;
   },
   async search(query, _ctx, signal) {
     const all = await loadFeed(signal);
-    const hits = all.filter((j) => j.url && matchesKeywords(j, query.keywords) && matchesLocation(j, query.location));
+    const hits = all.filter((j) => j.url && (!query.remote || j.remote) && matchesKeywords(j, query.keywords) && matchesLocation(j, query.location));
     const page = query.page ?? 1;
     const jobs: Job[] = hits.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((j) => {
       const snippet = plainText(j.description);

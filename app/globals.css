@@ -34,6 +34,8 @@ header h1 { margin: 0; font-size: 28px; }
 .search { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
 .search label { display: flex; flex-direction: column; gap: 4px; flex: 1 1 200px; font-size: 13px; color: var(--muted); }
 .search label.narrow { flex: 0 1 120px; }
+.search label.check { flex: 0 0 auto; flex-direction: row; align-items: center; gap: 6px; padding-bottom: 10px; font-size: 14px; color: inherit; cursor: pointer; }
+.search label.check input { width: auto; margin: 0; padding: 0; }
 .search input, .search select {
   font: inherit; font-size: 15px; color: var(--text); background: var(--card);
   border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px;

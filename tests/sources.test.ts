@@ -85,6 +85,13 @@ describe("arbeitsagentur", () => {
     expect((init.headers as Record<string, string>)["X-API-Key"]).toBe("jobboerse-jobsuche");
   });
 
+  it("asks for home office jobs when remote only", async () => {
+    const fetch = mockFetch({ ergebnisliste: [{ referenznummer: "r1", stellenangebotsTitel: "Koch" }] });
+    const { jobs } = await arbeitsagentur.search({ ...query, remote: true }, ctx, signal);
+    expect(fetch.mock.calls[0][0]).toContain("arbeitszeit=ho");
+    expect(jobs[0].remote).toBe(true);
+  });
+
   it("falls back to the older path when v6 fails", async () => {
     const fn = vi
       .fn()
@@ -180,6 +187,12 @@ describe("arbeitnow", () => {
     const calls = fetch.mock.calls.length;
     await arbeitnow.search({ keywords: "developer", location: "" }, ctx, signal);
     expect(fetch.mock.calls.length).toBe(calls);
+  });
+
+  it("keeps only remote jobs when remote only", async () => {
+    mockFetch({ data: [feedJob({ slug: "a" }), feedJob({ slug: "c", location: "Berlin", remote: true })] });
+    const { jobs } = await arbeitnow.search({ ...query, remote: true }, ctx, signal);
+    expect(jobs.map((j) => j.id)).toEqual(["arbeitnow-c"]);
   });
 
   it("fails when the first page fails", async () => {

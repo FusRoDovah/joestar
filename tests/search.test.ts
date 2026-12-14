@@ -32,3 +32,16 @@ describe("searchAll", () => {
     expect(calls).toBe(1);
   });
 });
+
+describe("remote only", () => {
+  it("skips sources that can't filter for remote jobs and passes the flag on", async () => {
+    let seen: boolean | undefined;
+    const res = await searchAll({ keywords: "remote-test", location: "", remote: true }, ctx, "relevance", [
+      fake("jooble", {}),
+      fake("himalayas", { remoteFilter: true, search: async (q) => ((seen = q.remote), { jobs: [] }) }),
+    ]);
+    expect(res.sources.find((s) => s.source === "jooble")?.skipped).toMatch(/remote/);
+    expect(res.sources.find((s) => s.source === "himalayas")?.skipped).toBeUndefined();
+    expect(seen).toBe(true);
+  });
+});

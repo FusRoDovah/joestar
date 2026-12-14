@@ -50,6 +50,8 @@ export function himalayasSalary(j: HimalayasJob): string | undefined {
 export const himalayas: Source = {
   id: "himalayas",
   label: "Himalayas",
+  // Every Himalayas job is remote.
+  remoteFilter: true,
   unavailable() {
     return process.env.HIMALAYAS_ENABLED === "false" ? "turned off with HIMALAYAS_ENABLED=false" : undefined;
   },
