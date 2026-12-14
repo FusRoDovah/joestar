@@ -1,6 +1,6 @@
 # joestar
 
-One search page for German job listings. A search goes to several job sources at once, and the results are merged into one list with duplicates folded together. Every result links to the original ad.
+One search page for German job listings and remote jobs. A search goes to several job sources at once, and the results are merged into one list with duplicates folded together. Every result links to the original ad.
 
 | Source | Key needed | Notes |
 | --- | --- | --- |
@@ -8,8 +8,10 @@ One search page for German job listings. A search goes to several job sources at
 | Jooble | Yes, free | Request a key at <https://de.jooble.org/api/about> |
 | Careerjet | Yes, free | Publisher key, see <https://www.careerjet.im/partners/api> |
 | Adzuna | Yes, free for evaluation | <https://developer.adzuna.com>. A product that earns money needs a licence. |
+| [Arbeitnow](https://www.arbeitnow.com/blog/job-board-api) | No | German and EU jobs from company career sites. The API has no search, so the newest few hundred jobs are loaded once an hour and searched locally (remote jobs match any location; radius is ignored). Pages showing the jobs must link back to Arbeitnow. Commercial use needs a paid deal. |
+| [Himalayas](https://himalayas.app/docs/remote-jobs-api) | No (optional free key for higher limits) | Remote jobs open to people in Germany, including worldwide ones. Must show Himalayas as the source with a link, and must not pass the jobs on to other job boards or Google Jobs. |
 
-Sources without a key are skipped, so the site works with only the Arbeitsagentur from the start.
+Sources without a key are skipped, so the site works with the Arbeitsagentur, Arbeitnow and Himalayas from the start.
 
 ## Run it locally
 
