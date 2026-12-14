@@ -1,5 +1,6 @@
 import type { Job, Source } from "../types";
 import { fetchJson, isoDate, plainText } from "../http";
+import { yearlySalary } from "../filters";
 
 // Adzuna API: https://developer.adzuna.com
 // The free key is for evaluation. A product that earns money needs a licence,
@@ -14,6 +15,8 @@ interface AdzunaResponse {
     created?: string;
     salary_min?: number;
     salary_max?: number;
+    /** "full_time" or "part_time". */
+    contract_time?: string;
     company?: { display_name?: string };
     location?: { display_name?: string };
   }[];
@@ -36,6 +39,14 @@ export const adzuna: Source = {
     });
     if (query.location) params.set("where", query.location);
     if (query.radius) params.set("distance", String(query.radius));
+    if (query.maxAgeDays) params.set("max_days_old", String(query.maxAgeDays));
+    if (query.hours) params.set(query.hours === "full" ? "full_time" : "part_time", "1");
+    if (query.exclude?.length) params.set("what_exclude", query.exclude.join(" "));
+    if (query.minSalary) {
+      params.set("salary_min", String(query.minSalary));
+      // Keep ads without a salary; the page shows them marked, or hides them on request.
+      params.set("salary_include_unknown", "1");
+    }
     const page = query.page ?? 1;
     const data = await fetchJson<AdzunaResponse>(`https://api.adzuna.com/v1/api/jobs/de/search/${page}?${params}`, {
       headers: { Accept: "application/json" },
@@ -56,6 +67,10 @@ export const adzuna: Source = {
           company: plainText(j.company?.display_name),
           location: plainText(j.location?.display_name),
           salary,
+          // Adzuna salaries are yearly.
+          salaryYearly: yearlySalary(j.salary_min, j.salary_max, "year"),
+          hours:
+            j.contract_time === "full_time" ? ("full" as const) : j.contract_time === "part_time" ? ("part" as const) : query.hours,
           snippet: plainText(j.description),
           published: isoDate(j.created),
           url: j.redirect_url,

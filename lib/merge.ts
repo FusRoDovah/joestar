@@ -47,6 +47,8 @@ function fold(existing: Job, job: Job) {
     existing.alsoOn = [...(existing.alsoOn ?? []), link];
   }
   existing.salary ??= job.salary;
+  existing.salaryYearly ??= job.salaryYearly;
+  existing.hours ??= job.hours;
   existing.snippet ??= job.snippet;
   existing.published ??= job.published;
   existing.remote ??= job.remote;

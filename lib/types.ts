@@ -1,3 +1,6 @@
+/** Working hours. "both" means the ad offers full or part time. */
+export type Hours = "full" | "part" | "both";
+
 export type SourceId = "arbeitsagentur" | "jooble" | "careerjet" | "adzuna" | "arbeitnow" | "himalayas";
 
 /** One job ad, in the same shape whatever source it came from. */
@@ -15,6 +18,12 @@ export interface Job {
   source: SourceId;
   /** True when the job can be done remotely, if the source says so. */
   remote?: boolean;
+  /** Pay in gross euros per year, when the source gives an amount in euros. */
+  salaryYearly?: { min: number; max: number };
+  /** Full or part time, when the source says so. */
+  hours?: Hours;
+  /** Filtered details this job doesn't state, so the filter couldn't be checked. */
+  unstated?: ("salary" | "date" | "hours")[];
   /** The same job on other sources, with the link to it there. */
   alsoOn?: { source: SourceId; url: string }[];
 }
@@ -27,6 +36,16 @@ export interface SearchQuery {
   page?: number;
   /** Only jobs that can be done remotely. */
   remote?: boolean;
+  /** Minimum pay in gross euros per year. */
+  minSalary?: number;
+  /** Only jobs posted in the last this many days. */
+  maxAgeDays?: number;
+  /** Only full-time or only part-time jobs. */
+  hours?: "full" | "part";
+  /** Lower-case terms; jobs whose title, company or snippet contains one are left out. */
+  exclude?: string[];
+  /** Hide jobs that don't state a filtered detail (salary, date, hours) instead of marking them. */
+  strict?: boolean;
 }
 
 /** What a request to the search needs to know about the person searching. */
@@ -41,6 +60,8 @@ export interface SourceResult {
   total?: number;
   error?: string;
   skipped?: string;
+  /** Jobs the filters left out of this source's page. */
+  hidden?: number;
   ms: number;
 }
 

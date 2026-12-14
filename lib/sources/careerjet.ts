@@ -1,5 +1,6 @@
 import type { Job, Source } from "../types";
 import { fetchJson, isoDate, plainText } from "../http";
+import { parseSalaryText, yearlySalary, type PayPeriod } from "../filters";
 
 // Careerjet publisher API: https://www.careerjet.im/partners/api
 // Every call must carry the IP and user agent of the person searching.
@@ -16,8 +17,23 @@ interface CareerjetResponse {
     description?: string;
     locations?: string;
     salary?: string;
+    salary_min?: number;
+    salary_max?: number;
+    salary_currency_code?: string;
+    /** Y, M, W, D or H: yearly, monthly, weekly, daily or hourly. */
+    salary_type?: string;
     url?: string;
   }[];
+}
+
+const PERIODS: Record<string, PayPeriod> = { Y: "year", M: "month", W: "week", D: "day", H: "hour" };
+
+function careerjetSalary(j: NonNullable<CareerjetResponse["jobs"]>[number]) {
+  if (j.salary_min || j.salary_max) {
+    if (j.salary_currency_code && j.salary_currency_code !== "EUR") return undefined;
+    return yearlySalary(j.salary_min, j.salary_max, PERIODS[j.salary_type ?? ""]);
+  }
+  return parseSalaryText(j.salary);
 }
 
 export const careerjet: Source = {
@@ -37,6 +53,8 @@ export const careerjet: Source = {
     });
     if (query.location) params.set("location", query.location);
     if (query.radius) params.set("radius", String(query.radius));
+    // f = full time, p = part time. Careerjet has no date or salary filter.
+    if (query.hours) params.set("work_hours", query.hours === "full" ? "f" : "p");
 
     const auth = Buffer.from(`${process.env.CAREERJET_API_KEY}:`).toString("base64");
     const data = await fetchJson<CareerjetResponse>(`${ENDPOINT}?${params}`, {
@@ -56,6 +74,8 @@ export const careerjet: Source = {
               company: plainText(j.company),
               location: plainText(j.locations),
               salary: plainText(j.salary),
+              salaryYearly: careerjetSalary(j),
+              hours: query.hours,
               snippet: plainText(j.description),
               published: isoDate(j.date),
               url: j.url,

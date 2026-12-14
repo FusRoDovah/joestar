@@ -1,5 +1,6 @@
 import type { Job, Source } from "../types";
 import { fetchJson, plainText } from "../http";
+import { parseHours, yearlySalary, type PayPeriod } from "../filters";
 
 // Himalayas remote jobs API: https://himalayas.app/docs/remote-jobs-api
 // Free. A key is optional (free at https://himalayas.app/signup/developer) and
@@ -21,6 +22,8 @@ interface HimalayasJob {
   salaryPeriod?: string;
   currency?: string | null;
   locationRestrictions?: string[];
+  /** Full Time, Part Time, Contractor, Temporary, Intern, Volunteer or Other. */
+  employmentType?: string;
   pubDate?: number;
   applicationLink?: string;
 }
@@ -47,6 +50,20 @@ export function himalayasSalary(j: HimalayasJob): string | undefined {
   return amount ? `${amount} ${cur}${per}`.replace(/\s+/g, " ").trim() : undefined;
 }
 
+const YEARLY_PERIOD: Record<string, PayPeriod | undefined> = {
+  hourly: "hour",
+  weekly: "week",
+  monthly: "month",
+  annual: "year",
+};
+
+/** Yearly pay in euros. Salaries in other currencies can't be compared, so they count as unknown. */
+export function himalayasYearly(j: HimalayasJob) {
+  if (j.currency !== "EUR") return undefined;
+  if (j.salaryPeriod === "fortnightly") return yearlySalary((j.minSalary ?? 0) * 26, (j.maxSalary ?? 0) * 26, "year");
+  return yearlySalary(j.minSalary, j.maxSalary, YEARLY_PERIOD[j.salaryPeriod ?? "annual"] ?? "year");
+}
+
 export const himalayas: Source = {
   id: "himalayas",
   label: "Himalayas",
@@ -61,6 +78,7 @@ export const himalayas: Source = {
       country: process.env.HIMALAYAS_COUNTRY || "DE",
       page: String(query.page ?? 1),
     });
+    if (query.hours) params.set("employment_type", query.hours === "full" ? "Full Time" : "Part Time");
     const headers: Record<string, string> = { Accept: "application/json" };
     if (process.env.HIMALAYAS_API_KEY) headers.Authorization = `Bearer ${process.env.HIMALAYAS_API_KEY}`;
     const data = await fetchJson<HimalayasResponse>(`https://himalayas.app/jobs/api/search?${params}`, { headers, signal });
@@ -74,6 +92,8 @@ export const himalayas: Source = {
           company: plainText(j.companyName),
           location: `Remote (${where})`,
           salary: himalayasSalary(j),
+          salaryYearly: himalayasYearly(j),
+          hours: parseHours(j.employmentType) ?? query.hours,
           snippet: plainText(j.excerpt),
           published: j.pubDate ? new Date(j.pubDate * 1000).toISOString().slice(0, 10) : undefined,
           url: j.applicationLink,
