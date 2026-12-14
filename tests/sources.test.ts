@@ -26,6 +26,41 @@ afterEach(() => {
 });
 
 describe("arbeitsagentur", () => {
+  it("reads the v6 answer shape", async () => {
+    mockFetch({
+      maxErgebnisse: 2,
+      ergebnisliste: [
+        {
+          referenznummer: "10001-2-S",
+          stellenangebotsTitel: "Koch (m/w/d)",
+          firma: "Hotel Adler",
+          stellenlokationen: [{ adresse: { ort: "München" } }, { adresse: { ort: "Augsburg" } }],
+          datumErsteVeroeffentlichung: "2026-12-10",
+          gehaltsspanneVon: 36000,
+          gehaltsspanneBis: 42000,
+        },
+        { referenznummer: "10001-3-S", stellenangebotsTitel: "Koch", externeURL: "https://other.example/job" },
+      ],
+    });
+    const { jobs, total } = await arbeitsagentur.search(query, ctx, signal);
+    expect(total).toBe(2);
+    expect(jobs[0]).toMatchObject({
+      title: "Koch (m/w/d)",
+      company: "Hotel Adler",
+      location: "München / Augsburg",
+      salary: "36.000 € – 42.000 €",
+      published: "2026-12-10",
+      url: "https://www.arbeitsagentur.de/jobsuche/jobdetail/10001-2-S",
+    });
+    expect(jobs[1].url).toBe("https://other.example/job");
+  });
+
+  it("returns no jobs when the list is missing", async () => {
+    mockFetch({ maxErgebnisse: 0 });
+    const { jobs } = await arbeitsagentur.search(query, ctx, signal);
+    expect(jobs).toEqual([]);
+  });
+
   it("maps results and links to the BA detail page", async () => {
     const fetch = mockFetch({
       maxErgebnisse: "120",
