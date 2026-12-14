@@ -15,6 +15,20 @@ const SOURCE_LABEL: Record<string, string> = {
   himalayas: "Himalayas",
 };
 
+interface Params {
+  q: string;
+  where: string;
+  radius: string;
+  sort: string;
+  remote: boolean;
+}
+
+function toSearchParams({ remote, ...rest }: Params) {
+  const qs = new URLSearchParams(rest);
+  if (remote) qs.set("remote", "1");
+  return qs;
+}
+
 function formatDate(iso?: string) {
   if (!iso) return undefined;
   return new Date(iso + "T12:00:00").toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
@@ -25,6 +39,7 @@ export default function Home() {
   const [where, setWhere] = useState("");
   const [radius, setRadius] = useState("25");
   const [sort, setSort] = useState("relevance");
+  const [remote, setRemote] = useState(false);
   const [page, setPage] = useState(1);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [status, setStatus] = useState<Status>([]);
@@ -33,10 +48,11 @@ export default function Home() {
   const [searched, setSearched] = useState(false);
 
   const run = useCallback(
-    async (params: { q: string; where: string; radius: string; sort: string }, nextPage: number) => {
+    async (params: Params, nextPage: number) => {
       setLoading(true);
       setError(undefined);
-      const qs = new URLSearchParams({ ...params, page: String(nextPage) });
+      const qs = toSearchParams(params);
+      qs.set("page", String(nextPage));
       try {
         const res = await fetch(`/api/search?${qs}`);
         const data = await res.json();
@@ -50,8 +66,7 @@ export default function Home() {
         setStatus(result.sources);
         setPage(nextPage);
         setSearched(true);
-        const urlParams = new URLSearchParams(params);
-        window.history.replaceState(null, "", `?${urlParams}`);
+        window.history.replaceState(null, "", `?${toSearchParams(params)}`);
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err));
       } finally {
@@ -69,18 +84,20 @@ export default function Home() {
       where: p.get("where") ?? "",
       radius: p.get("radius") ?? "25",
       sort: p.get("sort") ?? "relevance",
+      remote: p.get("remote") === "1",
     };
     setQ(initial.q);
     setWhere(initial.where);
     setRadius(initial.radius);
     setSort(initial.sort);
+    setRemote(initial.remote);
     if (initial.q) run(initial, 1);
   }, [run]);
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
     if (!q.trim()) return;
-    run({ q, where, radius, sort }, 1);
+    run({ q, where, radius, sort, remote }, 1);
   }
 
   const active = status.filter((s) => !s.skipped);
@@ -119,6 +136,10 @@ export default function Home() {
             <option value="relevance">Relevance</option>
             <option value="date">Newest</option>
           </select>
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={remote} onChange={(e) => setRemote(e.target.checked)} />
+          <span>Remote only</span>
         </label>
         <button type="submit" disabled={loading || !q.trim()}>
           {loading && page === 1 ? "Searching…" : "Search"}
@@ -164,7 +185,7 @@ export default function Home() {
       </ol>
 
       {jobs.length > 0 && moreAvailable && (
-        <button className="more" onClick={() => run({ q, where, radius, sort }, page + 1)} disabled={loading}>
+        <button className="more" onClick={() => run({ q, where, radius, sort, remote }, page + 1)} disabled={loading}>
           {loading ? "Loading…" : "Load more"}
         </button>
       )}

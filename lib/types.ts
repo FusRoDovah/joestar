@@ -25,6 +25,8 @@ export interface SearchQuery {
   /** Radius in km around the location. */
   radius?: number;
   page?: number;
+  /** Only jobs that can be done remotely. */
+  remote?: boolean;
 }
 
 /** What a request to the search needs to know about the person searching. */
@@ -47,5 +49,7 @@ export interface Source {
   label: string;
   /** Returns a reason when the source can't be used, e.g. a missing API key. */
   unavailable(): string | undefined;
+  /** Whether the source can limit a search to remote jobs. Others are skipped for remote-only searches. */
+  remoteFilter?: boolean;
   search(query: SearchQuery, ctx: RequestContext, signal: AbortSignal): Promise<{ jobs: Job[]; total?: number }>;
 }

@@ -57,6 +57,7 @@ function salary(j: BaJob): string | undefined {
 export const arbeitsagentur: Source = {
   id: "arbeitsagentur",
   label: "Arbeitsagentur",
+  remoteFilter: true,
   unavailable() {
     return process.env.ARBEITSAGENTUR_ENABLED === "false" ? "turned off in .env" : undefined;
   },
@@ -68,6 +69,8 @@ export const arbeitsagentur: Source = {
     });
     if (query.location) params.set("wo", query.location);
     if (query.radius) params.set("umkreis", String(query.radius));
+    // ho = Heim-/Telearbeit (home office)
+    if (query.remote) params.set("arbeitszeit", "ho");
 
     const headers = { "X-API-Key": CLIENT_ID, Accept: "application/json" };
     let data: BaResponse;
@@ -97,6 +100,7 @@ export const arbeitsagentur: Source = {
             j.externeUrl ||
             `https://www.arbeitsagentur.de/jobsuche/jobdetail/${encodeURIComponent(ref)}`,
           source: "arbeitsagentur" as const,
+          remote: query.remote || undefined,
         },
       ];
     });

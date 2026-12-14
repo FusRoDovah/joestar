@@ -9,11 +9,11 @@ const CACHE_MAX = 200;
 const cache = new Map<string, { at: number; result: SourceResult }>();
 
 function cacheKey(source: Source, q: SearchQuery) {
-  return JSON.stringify([source.id, q.keywords.toLowerCase(), q.location.toLowerCase(), q.radius ?? 0, q.page ?? 1]);
+  return JSON.stringify([source.id, q.keywords.toLowerCase(), q.location.toLowerCase(), q.radius ?? 0, q.page ?? 1, q.remote ? 1 : 0]);
 }
 
 async function runSource(source: Source, query: SearchQuery, ctx: RequestContext): Promise<SourceResult> {
-  const skipped = source.unavailable();
+  const skipped = source.unavailable() ?? (query.remote && !source.remoteFilter ? "can't filter for remote jobs" : undefined);
   if (skipped) return { source: source.id, jobs: [], skipped, ms: 0 };
 
   const key = cacheKey(source, query);

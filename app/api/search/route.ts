@@ -13,11 +13,12 @@ export async function GET(req: NextRequest) {
   const radius = Math.min(Math.max(Number(p.get("radius")) || 0, 0), 200) || undefined;
   const page = Math.min(Math.max(Number(p.get("page")) || 1, 1), 10);
   const sort = p.get("sort") === "date" ? "date" : "relevance";
+  const remote = p.get("remote") === "1";
 
   const userIp =
     req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip") || "127.0.0.1";
   const userAgent = req.headers.get("user-agent") || "joestar";
 
-  const result = await searchAll({ keywords, location, radius, page }, { userIp, userAgent }, sort);
+  const result = await searchAll({ keywords, location, radius, page, remote }, { userIp, userAgent }, sort);
   return NextResponse.json(result);
 }
