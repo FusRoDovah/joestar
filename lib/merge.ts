@@ -58,6 +58,7 @@ export function mergeResults(lists: Job[][], sort: "relevance" | "date" = "relev
         existing.salary ??= job.salary;
         existing.snippet ??= job.snippet;
         existing.published ??= job.published;
+        existing.remote ??= job.remote;
         continue;
       }
       const copy = { ...job };

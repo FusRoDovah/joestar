@@ -1,4 +1,4 @@
-export type SourceId = "arbeitsagentur" | "jooble" | "careerjet" | "adzuna";
+export type SourceId = "arbeitsagentur" | "jooble" | "careerjet" | "adzuna" | "arbeitnow" | "himalayas";
 
 /** One job ad, in the same shape whatever source it came from. */
 export interface Job {
@@ -13,6 +13,8 @@ export interface Job {
   /** Link to the original ad. Results always link out. */
   url: string;
   source: SourceId;
+  /** True when the job can be done remotely, if the source says so. */
+  remote?: boolean;
   /** Other sources that listed the same job. */
   alsoOn?: SourceId[];
 }

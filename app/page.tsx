@@ -11,6 +11,8 @@ const SOURCE_LABEL: Record<string, string> = {
   jooble: "Jooble",
   careerjet: "Careerjet",
   adzuna: "Adzuna",
+  arbeitnow: "Arbeitnow",
+  himalayas: "Himalayas",
 };
 
 function formatDate(iso?: string) {
@@ -89,7 +91,7 @@ export default function Home() {
     <main>
       <header>
         <h1>joestar</h1>
-        <p className="tagline">One search across German job boards</p>
+        <p className="tagline">One search across German job boards and remote jobs</p>
       </header>
 
       <form onSubmit={onSubmit} className="search">
@@ -149,6 +151,7 @@ export default function Home() {
             </div>
             {job.snippet && <p className="snippet">{job.snippet}</p>}
             <div className="badges">
+              {job.remote && <span className="badge remote">Remote</span>}
               <span className={`badge ${job.source}`}>{SOURCE_LABEL[job.source]}</span>
               {job.alsoOn?.map((s) => (
                 <span key={s} className="badge also">
@@ -167,7 +170,14 @@ export default function Home() {
       )}
 
       <footer>
-        Results link to the original ads. Sources: Bundesagentur für Arbeit, Jooble, Careerjet
+        Results link to the original ads. Sources: Bundesagentur für Arbeit, Jooble, Careerjet,{" "}
+        <a href="https://www.arbeitnow.com" target="_blank" rel="noopener noreferrer">
+          Arbeitnow
+        </a>
+        ,{" "}
+        <a href="https://himalayas.app" target="_blank" rel="noopener noreferrer">
+          remote jobs via Himalayas
+        </a>
         {adzunaShown && (
           <>
             {", "}
