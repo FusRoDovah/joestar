@@ -8,9 +8,20 @@ import { fetchJson, isoDate } from "../http";
 const BASE = "https://rest.arbeitsagentur.de/jobboerse/jobsuche-service";
 const CLIENT_ID = "jobboerse-jobsuche";
 
+// The v6 search answers with `ergebnisliste` and new field names; the older
+// v4 app path answers with `stellenangebote`. Both shapes are read below.
 interface BaJob {
-  refnr?: string;
+  // v6
   referenznummer?: string;
+  stellenangebotsTitel?: string;
+  firma?: string;
+  stellenlokationen?: { adresse?: { ort?: string; plz?: string | number; region?: string } }[];
+  datumErsteVeroeffentlichung?: string;
+  externeURL?: string | null;
+  gehaltsspanneVon?: number;
+  gehaltsspanneBis?: number;
+  // v4
+  refnr?: string;
   titel?: string;
   beruf?: string;
   arbeitgeber?: string;
@@ -20,8 +31,27 @@ interface BaJob {
 }
 
 interface BaResponse {
+  ergebnisliste?: BaJob[];
   stellenangebote?: BaJob[];
   maxErgebnisse?: string | number;
+}
+
+const euro = (n: number) => `${Math.round(n).toLocaleString("de-DE")} €`;
+
+function location(j: BaJob): string | undefined {
+  if (j.stellenlokationen?.length) {
+    const places = [...new Set(j.stellenlokationen.map((l) => l.adresse?.ort).filter(Boolean))];
+    if (places.length) return places.slice(0, 2).join(" / ") + (places.length > 2 ? " …" : "");
+  }
+  const place = [j.arbeitsort?.plz, j.arbeitsort?.ort].filter(Boolean).join(" ");
+  return place || j.arbeitsort?.region;
+}
+
+function salary(j: BaJob): string | undefined {
+  const { gehaltsspanneVon: min, gehaltsspanneBis: max } = j;
+  if (min && max && min !== max) return `${euro(min)} – ${euro(max)}`;
+  if (min || max) return euro((min || max)!);
+  return undefined;
 }
 
 export const arbeitsagentur: Source = {
@@ -49,18 +79,23 @@ export const arbeitsagentur: Source = {
       data = await fetchJson<BaResponse>(`${BASE}/pc/v4/app/jobs?${params}`, { headers, signal });
     }
 
-    const jobs: Job[] = (data.stellenangebote ?? []).flatMap((j) => {
-      const ref = j.refnr ?? j.referenznummer;
+    // A search with no hits leaves the list out entirely.
+    const list = data.ergebnisliste ?? data.stellenangebote ?? [];
+    const jobs: Job[] = list.flatMap((j) => {
+      const ref = j.referenznummer ?? j.refnr;
       if (!ref) return [];
-      const place = [j.arbeitsort?.plz, j.arbeitsort?.ort].filter(Boolean).join(" ");
       return [
         {
           id: `ba-${ref}`,
-          title: j.titel ?? j.beruf ?? "Stellenangebot",
-          company: j.arbeitgeber,
-          location: place || j.arbeitsort?.region,
-          published: isoDate(j.aktuelleVeroeffentlichungsdatum),
-          url: j.externeUrl || `https://www.arbeitsagentur.de/jobsuche/jobdetail/${encodeURIComponent(ref)}`,
+          title: j.stellenangebotsTitel ?? j.titel ?? j.beruf ?? "Stellenangebot",
+          company: j.firma ?? j.arbeitgeber,
+          location: location(j),
+          salary: salary(j),
+          published: isoDate(j.datumErsteVeroeffentlichung ?? j.aktuelleVeroeffentlichungsdatum),
+          url:
+            j.externeURL ||
+            j.externeUrl ||
+            `https://www.arbeitsagentur.de/jobsuche/jobdetail/${encodeURIComponent(ref)}`,
           source: "arbeitsagentur" as const,
         },
       ];
