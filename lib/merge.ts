@@ -36,6 +36,23 @@ export function dedupeKey(job: Job): string | undefined {
 }
 
 /**
+ * Folds `job` into `existing` when it's the same job from another source:
+ * keeps that source's link and fills in fields the first copy lacks.
+ */
+function fold(existing: Job, job: Job) {
+  const have = new Set<SourceId>([existing.source, ...(existing.alsoOn ?? []).map((a) => a.source)]);
+  for (const link of [{ source: job.source, url: job.url }, ...(job.alsoOn ?? [])]) {
+    if (have.has(link.source)) continue;
+    have.add(link.source);
+    existing.alsoOn = [...(existing.alsoOn ?? []), link];
+  }
+  existing.salary ??= job.salary;
+  existing.snippet ??= job.snippet;
+  existing.published ??= job.published;
+  existing.remote ??= job.remote;
+}
+
+/**
  * Merges the result lists of several sources. Keeps each source's own order
  * (its relevance ranking) by taking one job from each list in turn, and folds
  * duplicates into the first copy, noting the other sources in `alsoOn`.
@@ -52,16 +69,10 @@ export function mergeResults(lists: Job[][], sort: "relevance" | "date" = "relev
       const key = dedupeKey(job);
       const existing = key ? byKey.get(key) : undefined;
       if (existing) {
-        if (existing.source !== job.source && !existing.alsoOn?.includes(job.source)) {
-          existing.alsoOn = [...(existing.alsoOn ?? []), job.source as SourceId];
-        }
-        existing.salary ??= job.salary;
-        existing.snippet ??= job.snippet;
-        existing.published ??= job.published;
-        existing.remote ??= job.remote;
+        fold(existing, job);
         continue;
       }
-      const copy = { ...job };
+      const copy = { ...job, alsoOn: job.alsoOn && [...job.alsoOn] };
       if (key) byKey.set(key, copy);
       merged.push(copy);
     }
@@ -75,4 +86,33 @@ export function mergeResults(lists: Job[][], sort: "relevance" | "date" = "relev
       .map(({ job }) => job);
   }
   return merged;
+}
+
+/**
+ * Adds the next page of results to the ones already shown. A job already
+ * shown (by id, or the same job from another source) is folded into it, so it
+ * gains that source's link instead of appearing twice.
+ */
+export function appendResults(shown: Job[], next: Job[]): Job[] {
+  const result = shown.map((j) => ({ ...j, alsoOn: j.alsoOn && [...j.alsoOn] }));
+  const ids = new Set(result.map((j) => j.id));
+  const byKey = new Map<string, Job>();
+  for (const j of result) {
+    const key = dedupeKey(j);
+    if (key && !byKey.has(key)) byKey.set(key, j);
+  }
+  for (const job of next) {
+    if (ids.has(job.id)) continue;
+    const key = dedupeKey(job);
+    const existing = key ? byKey.get(key) : undefined;
+    if (existing) {
+      fold(existing, job);
+      continue;
+    }
+    const copy = { ...job, alsoOn: job.alsoOn && [...job.alsoOn] };
+    if (key) byKey.set(key, copy);
+    ids.add(job.id);
+    result.push(copy);
+  }
+  return result;
 }

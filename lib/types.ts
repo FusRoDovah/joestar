@@ -15,8 +15,8 @@ export interface Job {
   source: SourceId;
   /** True when the job can be done remotely, if the source says so. */
   remote?: boolean;
-  /** Other sources that listed the same job. */
-  alsoOn?: SourceId[];
+  /** The same job on other sources, with the link to it there. */
+  alsoOn?: { source: SourceId; url: string }[];
 }
 
 export interface SearchQuery {

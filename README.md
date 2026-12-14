@@ -31,7 +31,7 @@ For a faster production build: `npm run build && npm start`.
 
 - `lib/sources/*`: one connector per source, each mapping that source's answer to the shared `Job` shape in `lib/types.ts`.
 - `lib/search.ts`: calls all sources in parallel, gives each a timeout (6 s by default), and caches each source's answer in memory for 15 minutes.
-- `lib/merge.ts`: interleaves the sources' lists so each source's own ranking is kept, and folds jobs with the same title, company and city into one (shown as "also on …").
+- `lib/merge.ts`: interleaves the sources' lists so each source's own ranking is kept, and folds jobs with the same title, company and city into one, keeping a link to the job on each source ("Open on …").
 - `app/api/search/route.ts`: the search endpoint, `GET /api/search?q=…&where=…&radius=…&sort=relevance|date&page=…`.
 - `app/page.tsx`: the search page.
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dedupeKey, mergeResults, normalizeCity, normalizeCompany, normalizeTitle } from "@/lib/merge";
+import { appendResults, dedupeKey, mergeResults, normalizeCity, normalizeCompany, normalizeTitle } from "@/lib/merge";
 import type { Job } from "@/lib/types";
 
 const job = (over: Partial<Job>): Job => ({ id: Math.random().toString(36), title: "Developer", url: "https://x", source: "jooble", ...over });
@@ -31,7 +31,7 @@ describe("mergeResults", () => {
     const merged = mergeResults([[a], [b]]);
     expect(merged).toHaveLength(1);
     expect(merged[0].id).toBe("ba-1");
-    expect(merged[0].alsoOn).toEqual(["jooble"]);
+    expect(merged[0].alsoOn).toEqual([{ source: "jooble", url: b.url }]);
     expect(merged[0].salary).toBe("3.000 €");
   });
 
@@ -64,5 +64,27 @@ describe("mergeResults", () => {
     const b = job({ company: "X" });
     mergeResults([[a], [b]]);
     expect(a.alsoOn).toBeUndefined();
+  });
+});
+
+describe("appendResults", () => {
+  it("folds a job from the next page into the same job already shown", () => {
+    const shown = [job({ id: "ba-1", source: "arbeitsagentur", title: "Koch", company: "Adler", location: "München", url: "https://ba/1" })];
+    const next = [
+      job({ id: "j-1", source: "jooble", title: "Koch (m/w/d)", company: "Adler GmbH", location: "München", url: "https://j/1" }),
+      job({ id: "j-2", source: "jooble", title: "Kellner", company: "Adler", location: "München" }),
+      job({ id: "ba-1", source: "arbeitsagentur", title: "Koch", company: "Adler", location: "München" }),
+    ];
+    const result = appendResults(shown, next);
+    expect(result.map((j) => j.id)).toEqual(["ba-1", "j-2"]);
+    expect(result[0].alsoOn).toEqual([{ source: "jooble", url: "https://j/1" }]);
+    expect(shown[0].alsoOn).toBeUndefined();
+  });
+
+  it("lists each source once", () => {
+    const a = job({ id: "a", source: "arbeitsagentur", company: "X", url: "https://ba" });
+    const b = job({ id: "b", source: "jooble", company: "X", url: "https://j1" });
+    const c = job({ id: "c", source: "jooble", company: "X", url: "https://j2" });
+    expect(mergeResults([[a], [b, c]])[0].alsoOn).toEqual([{ source: "jooble", url: "https://j1" }]);
   });
 });
