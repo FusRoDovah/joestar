@@ -3,6 +3,7 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import type { Job } from "@/lib/types";
 import type { SearchResponse } from "@/lib/search";
+import { appendResults } from "@/lib/merge";
 
 type Status = SearchResponse["sources"];
 
@@ -58,11 +59,7 @@ export default function Home() {
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
         const result = data as SearchResponse;
-        setJobs((prev) => {
-          if (nextPage === 1) return result.jobs;
-          const seen = new Set(prev.map((j) => j.id));
-          return [...prev, ...result.jobs.filter((j) => !seen.has(j.id))];
-        });
+        setJobs((prev) => (nextPage === 1 ? result.jobs : appendResults(prev, result.jobs)));
         setStatus(result.sources);
         setPage(nextPage);
         setSearched(true);
@@ -102,7 +99,7 @@ export default function Home() {
 
   const active = status.filter((s) => !s.skipped);
   const moreAvailable = active.some((s) => s.count > 0 && (s.total === undefined || s.total > page * 25)) && page < 10;
-  const adzunaShown = jobs.some((j) => j.source === "adzuna" || j.alsoOn?.includes("adzuna"));
+  const adzunaShown = jobs.some((j) => j.source === "adzuna" || j.alsoOn?.some((a) => a.source === "adzuna"));
 
   return (
     <main>
@@ -173,11 +170,18 @@ export default function Home() {
             {job.snippet && <p className="snippet">{job.snippet}</p>}
             <div className="badges">
               {job.remote && <span className="badge remote">Remote</span>}
-              <span className={`badge ${job.source}`}>{SOURCE_LABEL[job.source]}</span>
-              {job.alsoOn?.map((s) => (
-                <span key={s} className="badge also">
-                  also on {SOURCE_LABEL[s]}
-                </span>
+              {job.alsoOn?.length ? <span className="open-on">Open on</span> : null}
+              {[{ source: job.source, url: job.url }, ...(job.alsoOn ?? [])].map((link) => (
+                <a
+                  key={link.source}
+                  href={link.url}
+                  target="_blank"
+                  rel="noopener noreferrer nofollow"
+                  className={`badge link ${link.source}`}
+                  title={`Open this job on ${SOURCE_LABEL[link.source]}`}
+                >
+                  {SOURCE_LABEL[link.source]} ↗
+                </a>
               ))}
             </div>
           </li>

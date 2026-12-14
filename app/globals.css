@@ -63,7 +63,9 @@ button:disabled { opacity: 0.6; cursor: default; }
 .snippet { margin: 8px 0 0; font-size: 14px; line-height: 1.45; }
 .badges { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
 .badge { font-size: 12px; border-radius: 6px; padding: 2px 8px; border: 1px solid var(--line); color: var(--muted); }
-.badge.also { border-style: dashed; }
+.badge.link { color: var(--accent); text-decoration: none; }
+.badge.link:hover { border-color: var(--accent); }
+.open-on { font-size: 12px; color: var(--muted); align-self: center; }
 .badge.remote { color: var(--accent); border-color: var(--accent); }
 
 .more { display: block; margin: 8px auto 0; }
